@@ -111,12 +111,13 @@
 .sw-header__links .nav-book__panel {
   display: none;
   position: absolute;
-  top: calc(100% + 0.45rem);
+  top: 100%;
   left: 0;
   min-width: 15.5rem;
-  padding: 0.55rem 0;
+  padding: 0.5rem 0 0.55rem;
   background: var(--md-default-bg-color);
   border: 1px solid var(--line);
+  border-top: none;
   box-shadow: 0 10px 28px rgba(15, 23, 42, 0.1);
   z-index: 80;
   white-space: normal;
