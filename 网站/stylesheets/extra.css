@@ -102,6 +102,66 @@
   border-bottom-color: var(--accent);
 }
 
+.sw-header__links .nav-book {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+}
+
+.sw-header__links .nav-book__panel {
+  display: none;
+  position: absolute;
+  top: calc(100% + 0.45rem);
+  left: 0;
+  min-width: 15.5rem;
+  padding: 0.55rem 0;
+  background: var(--md-default-bg-color);
+  border: 1px solid var(--line);
+  box-shadow: 0 10px 28px rgba(15, 23, 42, 0.1);
+  z-index: 80;
+  white-space: normal;
+}
+
+.sw-header__links .nav-book:hover .nav-book__panel,
+.sw-header__links .nav-book:focus-within .nav-book__panel,
+.sw-header__links .nav-book.is-open .nav-book__panel {
+  display: block;
+}
+
+.sw-header__links .nav-book__panel a,
+.sw-header__links .nav-book__panel .nav-book__soon {
+  display: block;
+  padding: 0.38rem 0.9rem;
+  font-size: 0.84rem;
+  letter-spacing: 0.02em;
+  color: var(--ink-soft);
+  border-bottom: none !important;
+  white-space: nowrap;
+}
+
+.sw-header__links .nav-book__panel a:hover {
+  color: var(--ink) !important;
+  background: color-mix(in srgb, var(--accent) 12%, transparent);
+}
+
+.sw-header__links .nav-book__group {
+  margin: 0.45rem 0 0.15rem;
+  padding: 0.2rem 0.9rem 0.1rem;
+  font-size: 0.72rem;
+  letter-spacing: 0.08em;
+  color: var(--ink-soft);
+  opacity: 0.75;
+}
+
+.sw-header__links .nav-book__soon {
+  opacity: 0.45;
+  cursor: default;
+}
+
+.sw-header__links .nav-book__all {
+  font-weight: 600;
+}
+
 @media screen and (max-width: 720px) {
   /* 手机顶栏：去掉 research/book/... 与被挤成「现」的书名，留给汉堡/主题/搜索 */
   .sw-header__links,
