@@ -1,7 +1,7 @@
 {% extends "base.html" %}
 
 {% block site_meta %}
-  {#- 构建期就能定当前册，首屏 CSS 即可藏其它册，不必等 location -#}
+  {#- 构建期定当前册；内联首屏 CSS，避免等 extra.css / JS 时侧栏整树闪一下 -#}
   {% set _url = page.url if page else "" %}
   {% if "01-architecture" in _url %}
   <script>document.documentElement.setAttribute("data-book","01-architecture");</script>
@@ -10,5 +10,18 @@
   {% elif "03-post-training" in _url %}
   <script>document.documentElement.setAttribute("data-book","03-post-training");</script>
   {% endif %}
+  <style>
+    .md-nav__item--pruned {
+      display: none !important;
+    }
+    html[data-book] .md-nav--primary > .md-nav__list > .md-nav__item--nested:not(.md-nav__item--active),
+    .md-nav--primary > .md-nav__list > .md-nav__item--nested:not(.md-nav__item--active) {
+      display: none !important;
+    }
+    html[data-book] .md-nav--primary > .md-nav__list > .md-nav__item:not(.md-nav__item--nested),
+    .md-nav--primary > .md-nav__list > .md-nav__item:not(.md-nav__item--nested) {
+      display: none !important;
+    }
+  </style>
   {{ super() }}
 {% endblock %}

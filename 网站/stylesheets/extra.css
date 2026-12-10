@@ -271,13 +271,31 @@
 
 /*
  * 只显示当前册（用 --active，不用 href；册内链接是 ./、01/）
+ * 不依赖 data-book，避免属性晚到时侧栏先整树露出
  */
-html[data-book] .md-nav--primary > .md-nav__list > .md-nav__item--nested:not(.md-nav__item--active) {
+.md-nav--primary > .md-nav__list > .md-nav__item--nested:not(.md-nav__item--active) {
   display: none !important;
 }
 
-html[data-book] .md-nav--primary > .md-nav__list > .md-nav__item:not(.md-nav__item--nested) {
+.md-nav--primary > .md-nav__list > .md-nav__item:not(.md-nav__item--nested) {
   display: none !important;
+}
+
+/* 底栏不要盖住侧栏底部；侧栏滚动区略留空 */
+@media screen and (min-width: 76.25em) {
+  .md-sidebar--primary,
+  .md-sidebar--secondary {
+    z-index: 3;
+  }
+
+  .md-footer {
+    position: relative;
+    z-index: 1;
+  }
+
+  .md-sidebar__scrollwrap {
+    padding-bottom: 0.75rem;
+  }
 }
 
 /* 各「部分」色条：和最初白底版一致 */
