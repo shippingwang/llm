@@ -177,16 +177,22 @@
 
 /* 上一章 / 下一章 */
 .md-footer__link {
-  padding: 1rem 0.25rem;
+  padding: 0.4rem 0.25rem;
+}
+
+.md-footer__button {
+  margin: 0.15rem;
 }
 
 .md-footer__title {
-  font-size: 0.82rem;
+  font-size: 0.78rem;
+  margin-block: 0.1rem;
 }
 
 .md-footer__direction {
-  font-size: 0.72rem;
+  font-size: 0.65rem;
   opacity: 0.7;
+  margin-bottom: 0.05rem;
 }
 
 .md-search__form {
