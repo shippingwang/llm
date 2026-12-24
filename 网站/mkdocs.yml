@@ -122,7 +122,7 @@ nav:
     - "第二部分 推理时与后训练": 03-post-training/04.md
     - "第3章 Chain-of-Thought（CoT）": 03-post-training/05.md
     - "第 4 章 ICL": 03-post-training/06.md
-    - "第 5 章 TTT": 03-post-training/07.md
+    - "第 5 章 测试时训练（TTT）": 03-post-training/07.md
     - "第 6 章 偏好对齐": 03-post-training/08.md
     - "第三部分 智能体": 03-post-training/09.md
     - "第7章 Agent 上：感知，规划与记忆": 03-post-training/10.md
