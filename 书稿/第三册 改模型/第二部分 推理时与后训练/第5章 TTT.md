@@ -32,7 +32,7 @@ ARC 的每道题都给出几组变换前后的图案，要求模型从中找出�
 如果题目给出了 \(K\) 组例子，我们轮流遮住每组例子的输出，就能构造出 \(K\) 道有答案的练习题。这种构造训练样本的方法叫作留一法。我们把第 \(j\) 组例子记为 \((x_j,y_j)\)，其余例子记为 \(D_{-j}\)。把网格按行写成数字序列以后，语言模型就可以逐个预测输出序列中的 token。把这 \(K\) 道练习题的预测损失加起来，得到
 
 \[
-\mathcal L(\psi)
+\mathcal{L}(\psi)
 =-\sum_{j=1}^{K}\sum_t
 \log p_{\theta,\psi}
 \left(y_{j,t}\mid D_{-j},x_j,y_{j,<t}\right).
@@ -100,7 +100,7 @@ CaMeLS 的作者提出，可以根据模型读完文章以后的问答表现，�
 我们先把文档写成 token 序列 \(d_1,\ldots,d_n\)。模型在读到第 \(t\) 个位置时，根据前文预测 \(d_t\)。如果给这个位置的预测损失乘上权重 \(w_t\)，那么读完整篇文档后，模型需要最小化的损失为
 
 \[
-\mathcal L_{\mathrm{read}}
+\mathcal{L}_{\mathrm{read}}
 =-\sum_{t=1}^{n} w_t\log p_\theta(d_t\mid d_{<t}).
 \]
 
@@ -110,13 +110,13 @@ CaMeLS 的作者提出，可以根据模型读完文章以后的问答表现，�
 
 \[
 \theta'(\phi)=\theta-\eta\nabla_\theta
-\mathcal L_{\mathrm{read}}(d;\theta,\phi).
+\mathcal{L}_{\mathrm{read}}(d;\theta,\phi).
 \]
 
 接下来，研究人员让更新后的语言模型在看不到原文的情况下回答问题 \(q\)。已知标准答案为 \(a\)，他们就可以用回答的损失来训练负责分配权重的小模型。
 
 \[
-\mathcal L_{\mathrm{QA}}(\phi)
+\mathcal{L}_{\mathrm{QA}}(\phi)
 =-\log p_{\theta'(\phi)}(a\mid q).
 \]
 
