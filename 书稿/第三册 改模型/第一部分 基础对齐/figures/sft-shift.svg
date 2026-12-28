@@ -1,0 +1,49 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1080" height="334" viewBox="0 0 1080 334" role="img" aria-label="行程助手的输入和移位后参与损失计算的标签">
+<defs><style>text{font-family:"Noto Sans CJK SC",sans-serif;fill:#17314d;text-anchor:middle}.math{font-family:"FreeSerif",serif;font-style:italic}.small{font-weight:500;fill:#536981}.bold{font-weight:700}.teal{fill:#007e76}.blue{fill:#315eab}.warm{fill:#ae521e}</style><marker id="a0" markerWidth="10" markerHeight="10" refX="8.5" refY="4" orient="auto" markerUnits="userSpaceOnUse"><path d="M0 0 L9 4 L0 8Z" fill="#506784"/></marker><marker id="a1" markerWidth="10" markerHeight="10" refX="8.5" refY="4" orient="auto" markerUnits="userSpaceOnUse"><path d="M0 0 L9 4 L0 8Z" fill="#00837d"/></marker><marker id="a2" markerWidth="10" markerHeight="10" refX="8.5" refY="4" orient="auto" markerUnits="userSpaceOnUse"><path d="M0 0 L9 4 L0 8Z" fill="#3268b1"/></marker><marker id="a3" markerWidth="10" markerHeight="10" refX="8.5" refY="4" orient="auto" markerUnits="userSpaceOnUse"><path d="M0 0 L9 4 L0 8Z" fill="#c26528"/></marker></defs>
+<rect width="100%" height="100%" fill="white"/>
+<text x="66" y="110" font-size="22" class="bold">输入</text>
+<text x="66" y="224" font-size="22" class="bold">移位标签</text>
+<text x="66" y="303" font-size="22" class="bold">计入损失</text>
+<path fill="none" stroke="#506784" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.6" d="M135 55H426"/>
+<text x="280.5" y="37" font-size="21" class="small">用户问题末尾</text>
+<path fill="none" stroke="#00837d" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.6" d="M600 55H1046"/>
+<text x="823" y="37" font-size="21" class="teal bold">助手回答开头</text>
+<text x="513" y="37" font-size="21" class="blue bold">角色标记</text>
+<path fill="none" stroke="#3268b1" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.6" d="M445 55H581"/>
+<rect x="135" y="73" width="136" height="58" rx="8" fill="#eff3f8" stroke="none" stroke-width="1.5"/>
+<text x="203" y="111" font-size="23" class="small">杭州</text>
+<rect x="290" y="73" width="136" height="58" rx="8" fill="#eff3f8" stroke="none" stroke-width="1.5"/>
+<text x="358" y="111" font-size="23" class="small">玩三天</text>
+<rect x="445" y="73" width="136" height="58" rx="8" fill="#e2ecfc" stroke="none" stroke-width="1.5"/>
+<text x="513" y="111" font-size="23" class="blue bold">助手开始</text>
+<rect x="600" y="73" width="136" height="58" rx="8" fill="#e0f5ef" stroke="none" stroke-width="1.5"/>
+<text x="668" y="111" font-size="23" class="teal bold">Day1</text>
+<rect x="755" y="73" width="136" height="58" rx="8" fill="#e0f5ef" stroke="none" stroke-width="1.5"/>
+<text x="823" y="111" font-size="23" class="teal bold">：</text>
+<rect x="910" y="73" width="136" height="58" rx="8" fill="#e0f5ef" stroke="none" stroke-width="1.5"/>
+<text x="978" y="111" font-size="23" class="teal bold">西湖</text>
+<path fill="none" stroke="#506784" stroke-linecap="round" stroke-linejoin="round" stroke-width="2.5" d="M203 137V181" marker-end="url(#a0)"/>
+<rect x="135" y="189" width="136" height="56" rx="8" fill="#f4f6f9" stroke="#d6e1e8" stroke-width="1.5"/>
+<text x="203" y="225" font-size="23" class="small">−100</text>
+<text x="203" y="302" font-size="21" class="small">忽略</text>
+<path fill="none" stroke="#506784" stroke-linecap="round" stroke-linejoin="round" stroke-width="2.5" d="M358 137V181" marker-end="url(#a0)"/>
+<rect x="290" y="189" width="136" height="56" rx="8" fill="#f4f6f9" stroke="#d6e1e8" stroke-width="1.5"/>
+<text x="358" y="225" font-size="23" class="small">−100</text>
+<text x="358" y="302" font-size="21" class="small">忽略</text>
+<path fill="none" stroke="#00837d" stroke-linecap="round" stroke-linejoin="round" stroke-width="2.5" d="M513 137V181" marker-end="url(#a1)"/>
+<rect x="445" y="189" width="136" height="56" rx="8" fill="#f2fbf8" stroke="#8acfc5" stroke-width="1.5"/>
+<text x="513" y="225" font-size="23" class="teal bold">Day1</text>
+<text x="513" y="302" font-size="21" class="teal bold">计算</text>
+<path fill="none" stroke="#00837d" stroke-linecap="round" stroke-linejoin="round" stroke-width="2.5" d="M668 137V181" marker-end="url(#a1)"/>
+<rect x="600" y="189" width="136" height="56" rx="8" fill="#f2fbf8" stroke="#8acfc5" stroke-width="1.5"/>
+<text x="668" y="225" font-size="23" class="teal bold">：</text>
+<text x="668" y="302" font-size="21" class="teal bold">计算</text>
+<path fill="none" stroke="#00837d" stroke-linecap="round" stroke-linejoin="round" stroke-width="2.5" d="M823 137V181" marker-end="url(#a1)"/>
+<rect x="755" y="189" width="136" height="56" rx="8" fill="#f2fbf8" stroke="#8acfc5" stroke-width="1.5"/>
+<text x="823" y="225" font-size="23" class="teal bold">西湖</text>
+<text x="823" y="302" font-size="21" class="teal bold">计算</text>
+<text x="978" y="225" font-size="24" class="small">…</text>
+<text x="978" y="302" font-size="21" class="small">…</text>
+<path fill="none" stroke="#d6e1e8" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.6" d="M140 268H1046"/>
+
+</svg>

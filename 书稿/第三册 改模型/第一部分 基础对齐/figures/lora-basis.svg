@@ -1,0 +1,64 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1020" height="320" viewBox="0 0 1020 320" role="img" aria-label="秩为二的 LoRA 示例，用两个系数合成四维输出增量">
+<defs><style>text{font-family:"Noto Sans CJK SC",sans-serif;fill:#17314d;text-anchor:middle}.math{font-family:"FreeSerif",serif;font-style:italic}.small{font-weight:500;fill:#536981}.bold{font-weight:700}.teal{fill:#007e76}.blue{fill:#315eab}.warm{fill:#ae521e}</style><marker id="a0" markerWidth="10" markerHeight="10" refX="8.5" refY="4" orient="auto" markerUnits="userSpaceOnUse"><path d="M0 0 L9 4 L0 8Z" fill="#506784"/></marker><marker id="a1" markerWidth="10" markerHeight="10" refX="8.5" refY="4" orient="auto" markerUnits="userSpaceOnUse"><path d="M0 0 L9 4 L0 8Z" fill="#00837d"/></marker><marker id="a2" markerWidth="10" markerHeight="10" refX="8.5" refY="4" orient="auto" markerUnits="userSpaceOnUse"><path d="M0 0 L9 4 L0 8Z" fill="#3268b1"/></marker><marker id="a3" markerWidth="10" markerHeight="10" refX="8.5" refY="4" orient="auto" markerUnits="userSpaceOnUse"><path d="M0 0 L9 4 L0 8Z" fill="#c26528"/></marker></defs>
+<rect width="100%" height="100%" fill="white"/>
+<text x="110" y="44" font-size="22" class="bold">B 的两列</text>
+<text x="257" y="44" font-size="22" class="bold">系数 z</text>
+<text x="574" y="44" font-size="22" class="bold">两个方向的加权和</text>
+<text x="928" y="44" font-size="22" class="bold">输出增量</text>
+<rect x="64" y="81" width="44" height="44" rx="5" fill="#ccefe8" stroke="none" stroke-width="1.5"/>
+<text x="86" y="110.92" font-size="23" class="bold">1</text>
+<rect x="64" y="128" width="44" height="44" rx="5" fill="#ccefe8" stroke="none" stroke-width="1.5"/>
+<text x="86" y="157.92000000000002" font-size="23" class="bold">0</text>
+<rect x="64" y="175" width="44" height="44" rx="5" fill="#ccefe8" stroke="none" stroke-width="1.5"/>
+<text x="86" y="204.92000000000002" font-size="23" class="bold">1</text>
+<rect x="64" y="222" width="44" height="44" rx="5" fill="#ccefe8" stroke="none" stroke-width="1.5"/>
+<text x="86" y="251.92000000000002" font-size="23" class="bold">0</text>
+<rect x="112" y="81" width="44" height="44" rx="5" fill="#d6e6fc" stroke="none" stroke-width="1.5"/>
+<text x="134" y="110.92" font-size="23" class="bold">0</text>
+<rect x="112" y="128" width="44" height="44" rx="5" fill="#d6e6fc" stroke="none" stroke-width="1.5"/>
+<text x="134" y="157.92000000000002" font-size="23" class="bold">1</text>
+<rect x="112" y="175" width="44" height="44" rx="5" fill="#d6e6fc" stroke="none" stroke-width="1.5"/>
+<text x="134" y="204.92000000000002" font-size="23" class="bold">1</text>
+<rect x="112" y="222" width="44" height="44" rx="5" fill="#d6e6fc" stroke="none" stroke-width="1.5"/>
+<text x="134" y="251.92000000000002" font-size="23" class="bold">2</text>
+<rect x="235" y="128" width="44" height="44" rx="5" fill="#ffdfc5" stroke="none" stroke-width="1.5"/>
+<text x="257" y="157.92000000000002" font-size="23" class="bold">2</text>
+<rect x="235" y="175" width="44" height="44" rx="5" fill="#ffdfc5" stroke="none" stroke-width="1.5"/>
+<text x="257" y="204.92000000000002" font-size="23" class="bold">−1</text>
+<text x="198" y="185" font-size="31" class="">×</text>
+<text x="347" y="185" font-size="31" class="">=</text>
+<text x="464" y="185" font-size="29" class="warm">2 ×</text>
+<rect x="510" y="81" width="44" height="44" rx="5" fill="#ccefe8" stroke="none" stroke-width="1.5"/>
+<text x="532" y="110.92" font-size="23" class="bold">1</text>
+<rect x="510" y="128" width="44" height="44" rx="5" fill="#ccefe8" stroke="none" stroke-width="1.5"/>
+<text x="532" y="157.92000000000002" font-size="23" class="bold">0</text>
+<rect x="510" y="175" width="44" height="44" rx="5" fill="#ccefe8" stroke="none" stroke-width="1.5"/>
+<text x="532" y="204.92000000000002" font-size="23" class="bold">1</text>
+<rect x="510" y="222" width="44" height="44" rx="5" fill="#ccefe8" stroke="none" stroke-width="1.5"/>
+<text x="532" y="251.92000000000002" font-size="23" class="bold">0</text>
+<text x="603" y="185" font-size="31" class="">−</text>
+<text x="677" y="185" font-size="29" class="warm">1 ×</text>
+<rect x="724" y="81" width="44" height="44" rx="5" fill="#d6e6fc" stroke="none" stroke-width="1.5"/>
+<text x="746" y="110.92" font-size="23" class="bold">0</text>
+<rect x="724" y="128" width="44" height="44" rx="5" fill="#d6e6fc" stroke="none" stroke-width="1.5"/>
+<text x="746" y="157.92000000000002" font-size="23" class="bold">1</text>
+<rect x="724" y="175" width="44" height="44" rx="5" fill="#d6e6fc" stroke="none" stroke-width="1.5"/>
+<text x="746" y="204.92000000000002" font-size="23" class="bold">1</text>
+<rect x="724" y="222" width="44" height="44" rx="5" fill="#d6e6fc" stroke="none" stroke-width="1.5"/>
+<text x="746" y="251.92000000000002" font-size="23" class="bold">2</text>
+<text x="835" y="185" font-size="31" class="">=</text>
+<rect x="906" y="81" width="44" height="44" rx="5" fill="#e6edf4" stroke="none" stroke-width="1.5"/>
+<text x="928" y="110.92" font-size="23" class="bold">2</text>
+<rect x="906" y="128" width="44" height="44" rx="5" fill="#e6edf4" stroke="none" stroke-width="1.5"/>
+<text x="928" y="157.92000000000002" font-size="23" class="bold">−1</text>
+<rect x="906" y="175" width="44" height="44" rx="5" fill="#e6edf4" stroke="none" stroke-width="1.5"/>
+<text x="928" y="204.92000000000002" font-size="23" class="bold">1</text>
+<rect x="906" y="222" width="44" height="44" rx="5" fill="#e6edf4" stroke="none" stroke-width="1.5"/>
+<text x="928" y="251.92000000000002" font-size="23" class="bold">−2</text>
+<text x="86" y="298" font-size="27" class="math teal">b₁</text>
+<text x="134" y="298" font-size="27" class="math blue">b₂</text>
+<text x="532" y="298" font-size="27" class="math teal">b₁</text>
+<text x="746" y="298" font-size="27" class="math blue">b₂</text>
+<text x="928" y="298" font-size="27" class="math">Bz</text>
+
+</svg>

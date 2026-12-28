@@ -4,24 +4,69 @@ SFT即监督微调
 
 ## 1.1 迁移学习
 
-在开始介绍SFT之前我们先明确几个类似的概念
+**迁移学习**（Transfer Learning）是把模型在一个任务或领域中学到的知识，用到另一个任务或领域中。比如我们想训练一个识别旅游景点的模型，手里只有几千张标注了景点名称的照片。与其用这几千张照片从头训练一个 ResNet，更常见的做法是先加载在 ImageNet 上预训练好的 ResNet，再用自己的照片进行微调（Fine-tuning）。
 
-1. 迁移学习
-2. 表征学习
-3. 增量学习
-4. 主动学习
-5. SFT
+### 1.1.1 表征学习与微调
 
-首先看一下迁移学习，就是普通finetune做了什么，为什么SFT是一种finetune
-    
-1. **普通Finetune**（如ImageNet迁移学习）：
-    - **数据**：通常使用**非结构化或弱标注数据**（如分类标签），例如将在ImageNet上预训练的ResNet模型直接应用于新的图像分类任务，仅需新类别的标签即可微调。
-    - **目标**：主要是适配新任务的输出空间（如改变分类层），模型的核心能力（如特征提取）未发生本质变化。
-    - **技术路径**：通过最小化预测结果与标签的差异（如交叉熵损失）更新模型参数，属于模型被动适应。
-2. **SFT（监督微调）**：
-    - **数据**：依赖**人工标注的高质量输入-输出对**，例如针对对话任务的指令-回答数据
-    - **目标**：显式注入领域知识或人类偏好，例如让模型学会遵循特定格式（如代码生成中的缩进规范）或避免有害内容。
-    - **技术路径**：不仅调整输出层，还可能对中间层进行深度优化，属于主动引导。
+以 ResNet-50 为例，在 ImageNet 上做一千类图像分类时，输入一张图片，经过卷积网络和全局平均池化，得到一个 2048 维的特征向量。最后的全连接层根据这个向量，计算图片属于各个类别的分数。
+
+这个 2048 维的向量就是模型对输入图片的一种**表征**（Representation）。训练前我们只给图片标注了类别，并没有告诉模型应该根据哪些特征来区分这些类别。模型在训练过程中自己学会了怎样从像素中提取有助于分类的特征，这个过程称为**表征学习**（Representation Learning）。
+
+假设我们要识别西湖，灵隐寺等 20 个景点。原来的分类层输出的是 ImageNet 中一千个类别的分数，需要换成一个输入维度为 2048，输出维度为 20 的全连接层。至于前面的网络，可以有几种不同的训练方式。
+
+| 训练方式 | 参与训练的参数 | 训练后图片的表征 |
+|---|---|---|
+| 固定特征提取器 | 只训练新加的分类层 | 沿用预训练模型提取的特征 |
+| 部分微调 | 训练分类层和靠近输出的几个残差块 | 后几层提取的特征会随景点数据调整 |
+| 全参数微调 | 训练分类层和整个主干网络 | 从浅层到深层的特征都可以调整 |
+
+为了评测预训练模型学到的特征有多大用处，可以固定主干网络，只训练最后一个线性分类层，这种评测方法称为线性探测（Linear Probing）。如果输入图片的预处理方式也固定，就可以事先把所有照片的特征算好，训练分类层时直接读取。解冻最后几个残差块以后，这几层的参数每更新一次，输出的特征也可能跟着变化，训练时就要重新计算这几层的输出。
+
+即使只训练新的分类层，我们也已经把在 ImageNet 上学到的图像表征迁移到了景点识别任务中。微调则更进一步，用景点照片继续调整预训练网络的参数。
+
+### 1.1.2 增量学习
+
+**增量学习**（Incremental Learning）研究的是怎样让已经训练好的模型陆续学习新数据和新类别，同时保留原来学到的能力。
+
+比如景点识别模型上线以后，用户陆续上传了许多夜景照片。如果仍然识别原来的 20 个景点，只需补充夜景样本，分类层的输出维度可以保持不变。如果业务扩展到其他城市，又增加了 10 个景点，模型就要能从 30 个景点中选出一个，这种情况称为**类别增量学习**（Class-Incremental Learning）。
+
+对于前面的 ResNet，可以把分类层的输出维度从 20 扩展到 30，保留原来 20 个类别的权重和偏置，另外初始化 10 个类别的参数。如果接下来只用新增景点的照片训练，模型可能越来越倾向于预测新类别，连原来能认出的景点也认错了。这种学习新任务后旧任务表现明显下降的现象称为**灾难性遗忘**（Catastrophic Forgetting）。
+
+一种常用的办法是样本回放（Replay）。从原来每个景点的照片中保留一部分有代表性的样本，训练时和新景点的照片混在一起。评测时让模型统一从 30 个类别中作答，分别统计原来 20 个景点和新增 10 个景点的识别准确率。
+
+### 1.1.3 主动学习
+
+**主动学习**（Active Learning）主要解决标注样本的选择问题。比如用户上传了十万张没有标注的景点照片，现有的人力只够标注一千张。我们可以随机抽取一千张，也可以先让已有的模型做一次预测，根据预测结果挑选值得人工标注的照片。
+
+一种简单的选法是比较模型预测概率最高的两个类别。假设两张照片的预测结果如下。
+
+| 照片 | 第一候选 | 第二候选 | 概率差 |
+|---|---|---|---:|
+| A | 灵隐寺，92% | 净慈寺，3% | 89 个百分点 |
+| B | 灵隐寺，46% | 净慈寺，43% | 3 个百分点 |
+
+模型对照片 B 的两个判断很接近，按这种方法会优先把 B 交给标注者。这种根据前两名概率差选择样本的方法称为间隔采样（Margin Sampling）。
+
+如果概率差最小的几十张照片恰好是同一个人连续拍摄的，逐张标注能增加的信息就很有限。实际选样时，可以利用前面的 2048 维图像特征，把内容相近的照片分组，从各组中挑出模型难以判断的照片。标完一批，更新一次模型，再用更新后的模型从剩余照片中选下一批。
+
+### 1.1.4 大语言模型的监督微调
+
+**监督微调**（Supervised Fine-Tuning，SFT）是指用带有标注的数据对预训练模型进行微调。按这个定义，前面用标注了景点名称的照片微调 ResNet，也属于监督微调。在大语言模型的后训练中，最常见的 SFT 是指令微调（Instruction Tuning），每条训练样本中都有用户的指令和相应的示范回答。
+
+两种微调的区别主要在于模型要预测什么。景点分类要求模型从 20 个类别中选出一个，行程助手则要根据用户的要求生成一段文字。
+
+| | 景点分类 | 行程助手 |
+|---|---|---|
+| 输入 | 一张景点照片 | “五一想去杭州玩三天” |
+| 监督目标 | 景点类别，例如西湖 | 一份安排好每天游览内容的示范回答 |
+| 输出层 | 把原来的分类层换成 20 类的分类层 | 沿用预训练语言模型的词表和输出层 |
+| 损失计算 | 对一张图片计算一次类别交叉熵 | 对示范回答中各个待预测的 token 计算交叉熵 |
+
+语言模型在预训练时已经学过根据上文预测下一个 token。写游记，回答景点问题，制定三天的行程，用的都是同一个词表。因此，把语言模型微调成行程助手，通常只需准备用户请求和相应的示范回答，无需为每种请求重新设计一个输出层。
+
+同一份旅游资料也可以用在不同的训练阶段。把杭州的景点介绍和游记整理成连续文本，让模型接着预测下一个 token，属于领域继续预训练。请熟悉杭州的旅行顾问根据这些资料，分别为带孩子出行和陪老人出行的用户编写三天的行程，再用这些请求和示范回答训练模型，就属于指令微调。
+
+同一批指令和示范回答，既可以用来做全参数微调，也可以用来做 LoRA 微调。前者更新整个语言模型的参数，后者冻结原有权重，只训练额外加入的低秩矩阵。两种做法的监督目标相同，都是让模型根据用户的请求生成相应的示范回答。
 
 ## 1.2 SFT
 
@@ -68,255 +113,406 @@ Day3：逛河坊街与南宋御街，感受老城烟火，午后准备返程
 模型在位置 \(t\) 的输出预测下一个 token，因此计算时需要用 logits 的前 \(T-1\) 个位置，对齐 labels 的后 \(T-1\) 个位置。标记为 -100 的目标不计损失，回答与需要学习的结束符贡献交叉熵。反向传播仍会经过回答依赖的上下文计算，包括 prompt 的相关表示；优化器更新哪些参数，则由全参数微调或 LoRA 等训练配置决定。
 
 
-## 1.6 LoRA
+![行程助手的输入与移位后的标签](figures/sft-shift.png)
 
-这里我们继续介绍PEFT中的Lora，即参数高效微调
+图 1-1　行程助手的监督位置。为便于阅读，图中用词组代替实际的 token，第二行是移位后与当前位置的预测配对的标签。
 
-全参数监督微调虽然效果上限最高，但显存开销大，容易引发灾难性遗忘，多业务场景权重管理成本高。为了解决这些问题，学界提出了参数高效微调（PEFT）系列方法，其中**LoRA（Low-Rank Adaptation，低秩适配）**是目前工业界最主流，工程落地最友好的方案。
+图 1-1 中，模型读到“玩三天”时，下一个位置是助手的起始标记，这个标记对应的标签为 \(-100\)，不计算损失。读到助手的起始标记时，模型要预测回答开头的 Day1，从这里开始计算损失。
 
-LoRA 的核心假设是：大模型在适配下游任务时，权重的更新量本质上是低秩的—— 权重变化的有效信息可以被压缩到一个远小于原权重维度的低秩空间里，不需要更新整个权重矩阵。
+## 1.3 PEFT-LoRA
 
-对于模型某一层的原生权重矩阵 \(W \in \mathbb{R}^{d \times k}\)，全参数微调是直接修改整个 \(W\)，得到更新后的 \(W + \Delta W\)。
-LoRA 不直接改动原权重，而是在旁边新增两个低秩矩阵 \(B \in \mathbb{R}^{d \times r}\) 和 \(A \in \mathbb{R}^{r \times k}\)，用二者的乘积来近似权重更新量 \(\Delta W\)：
+全参数微调和 LoRA 微调可以使用完全相同的训练样本和损失函数。对于前面的行程助手，两种方法都根据用户的请求预测示范回答里的每一个 token。区别在于算出损失以后，用它来更新哪些参数。
 
-\[
-\Delta W = BA
-\]
+**参数高效微调**（Parameter-Efficient Fine-Tuning，PEFT）指的是只训练少量参数来适配新任务的一类方法。Hu 等人提出的 **LoRA**（Low-Rank Adaptation，低秩适配）是其中常用的一种。它保留预训练模型的权重，另外用两个小矩阵来学习原权重需要做的调整。
 
-其中秩 \(r \ll \min(d, k)\)，通常取 4，8，16 等很小的数值。
+### 1.3.1 权重的低秩更新
 
-前向计算时，输出由原权重和 LoRA 分支共同得到：
+以自注意力中的查询投影为例。为了便于书写，把一个 token 的隐藏状态 \(x\) 写成 \(k\) 维列向量。投影矩阵 \(W_0\) 有 \(d\) 行 \(k\) 列，暂时省略偏置，原来的输出为
 
 \[
-h = Wx + \Delta W x = Wx + BAx
+h_0=W_0x,\qquad W_0\in\mathbb{R}^{d\times k}
 \]
 
-训练过程中，原权重 \(W\) 完全冻结，不参与梯度更新；只训练 \(A\) 和 \(B\) 两个小矩阵。训练完成后，可以将 \(BA\) 合并回原权重 \(W\)，推理时和全参数微调的模型结构完全一致，不会引入额外推理延迟。
-
-![SFT 的监督位置与 LoRA 参数更新](figures/sft-mask-lora.png)
-
-图 1-1 SFT 的监督位置与 LoRA 参数更新。上半图标出下一 token 预测的对齐关系，下半图标出冻结权重与可训练分支。图中省略 LoRA 常用的缩放与 dropout。
-
-上半图中的标签按输入位置保存，真正计算损失时，需要把预测与后一个位置的标签配对。因此，读取助手起始标记后产生的输出，监督目标是回答的第一个 token。给 prompt 标签设置 -100，去掉了对应的直接监督项，模型仍然需要利用问题理解回答，相关计算也仍处在反向传播路径中。
-
-下半图进一步区分了参数是否更新。输入同时经过 \(W\) 与 \(BA\)，两条路径相加得到输出；优化器只修改 \(A\) 和 \(B\)，不为冻结的 \(W\) 累积参数梯度。不过，冻结层的运算仍可传递激活梯度，使较早位置或较早层的可训练分支得到更新。决定哪些 token 计损失，与决定哪些参数可训练，是训练配置中的两个独立选择。
-
-
-### 作用位置
-
-LoRA 通常插入在 Transformer 的自注意力投影层中，最常见的是查询（Q），值（V）投影矩阵，也可以扩展到键（K），输出（O）投影，甚至前馈网络（FFN）层。
-选择注意力投影层的原因：这部分权重承载了模型的语义关联与指令跟随能力，是微调时最需要适配的部分；同时参数量占比高，用低秩近似带来的显存收益最明显。
-
-### rank
-
-秩 r 控制着 LoRA 的参数量与表达能力：
-
-- r 越小，参数量越少，训练越快，但可表达的任务信息有限；
-- r 越大，表达能力越强，但参数量和显存开销随之上升，且当 r 超过一定阈值后，效果不会持续提升。
-工业实践中，多数指令微调场景 \(r=8\) 或 \(r=16\) 就足以达到接近全参数微调的效果。
-
-### 初始化策略
-
-- 矩阵 A 采用小方差高斯分布随机初始化；
-- 矩阵 B 初始化为全零。
-这样设计保证了训练启动时
+如果用全参数微调，训练以后这层的权重变成 \(W_1\)。把训练前后的差记作 \(\Delta W=W_1-W_0\)，微调后的输出就可以写成
 
 \[
-\Delta W = BA = 0
+h=W_1x=W_0x+\Delta W x
 \]
 
-模型的初始输出和原生基座完全一致，不会因为新增模块扰动预训练权重，训练过程更稳定。
-
-### 推理开销
-
-这是 LoRA 相比 Adapter 等其他 PEFT 方法的核心优势：训练完成后，可以直接将 BA 合并到原权重 W 中，得到和全参数微调结构完全一致的模型，推理时没有任何额外计算层与延迟。也可以在推理时动态加载 / 切换不同的 LoRA 权重，实现一套基座适配多个业务场景。
-
-
-## 1.7 LoRA 微调
-
-1. **加载基座并冻结权重**
-加载预训练基座模型与分词器，将基座所有参数设置为冻结状态，不计算梯度，不参与更新。
-2. **注入 LoRA 模块**
-在指定的注意力投影层（如 Q，V 层）旁，添加对应维度的 A，B 低秩矩阵，这部分是唯一可训练的参数。
-3. **数据与损失计算**
-沿用和全参数 SFT 相同的数据格式：按对话模板封装指令 - 回答对，将 prompt 标签置为 -100，只对 response 的有效目标计算自回归交叉熵。prompt 仍作为上下文参与计算。数据清洗，分批规则也与全参数 SFT 一致。
-4. **训练循环**
-前向传播时，原权重与 LoRA 分支共同计算输出；反向传播经过相应的网络计算，优化器只更新 LoRA 的 A，B 矩阵。优化器只需维护少量可训练参数的状态，参数梯度和优化器状态的显存开销低于全参数微调。
-5. **保存与部署**
-训练完成后，默认只保存 LoRA 的 A，B 权重文件，体积通常只有几十 MB，远小于完整基座。部署时有两种选择：
-
-- 静态合并：将 LoRA 权重合并到基座中，导出完整模型，推理无额外开销；
+一个值得利用的地方是，虽然 \(W_0\) 很大，为了适应某一项任务，权重的变化有时可以用少数几个方向来近似。LoRA 把更新量 \(\Delta W\) 写成两个矩阵的乘积，再乘上一个缩放系数 \(s\)。
 
 \[
-W_{\mathrm{merged}} = W + \Delta W_1 + \Delta W_2 + \cdots
+\Delta W=sBA,\qquad
+A\in\mathbb{R}^{r\times k},\quad
+B\in\mathbb{R}^{d\times r}
 \]
 
-- 动态加载：推理时按需加载不同 LoRA 权重，一套基座支撑多个业务角色。
+其中 \(r\) 是训练前选定的一个整数，通常远小于 \(d\) 和 \(k\)。训练时直接学习 \(A\) 和 \(B\)，无需先训练出一个完整的 \(W_1\) 再做矩阵分解。
 
+![冻结的原始投影与可训练的 LoRA 分支](figures/lora-projection.png)
 
-## 1.8 LoRA 工程
+图 1-2　LoRA 的前向计算。蓝色矩阵是冻结的预训练权重，绿色矩阵参与训练，橙色向量是低秩分支的中间结果。每个小方格表示一个数。
 
-这里我们直接看一下LoRA的工程代码，对于日常以微调为主的大模型算法工程师来说应该十分熟悉
+图 1-2 中，输入和输出都是四维向量，\(r=2\)。上面一条路径照常计算 \(W_0x\)。下面一条路径先用 \(A\) 把四维输入变成两个数，再用 \(B\) 把这两个数映射回四维。两条路径的输出相加，得到
 
+\[
+z=Ax,\qquad h=W_0x+sBz
+\]
 
+这里的计算顺序很重要。先算 \(BA\) 会得到一个和 \(W_0\) 一样大的矩阵。先算 \(Ax\)，每个 token 只需要在两次投影之间传递 \(r\) 个数。训练时通常按后一种顺序计算。
 
-### 训练
+### 1.3.2 秩与输出方向
+
+把 \(B\) 的两列分别记为 \(b_1\) 和 \(b_2\)，把 \(Ax\) 得到的两个数记为 \(z_1\) 和 \(z_2\)。先取 \(s=1\)，这时 LoRA 对原输出的改动为
+
+\[
+\Delta h=Bz=z_1b_1+z_2b_2
+\]
+
+![两个系数与矩阵 B 的两列相乘并相加](figures/lora-basis.png)
+
+图 1-3　当 \(z_1=2\)，\(z_2=-1\) 时，输出增量等于 \(B\) 的第一列乘以 2 再减去第二列。
+
+图中的两个方向分别为 \((1,0,1,0)^\top\) 和 \((0,1,1,2)^\top\)。当输入变了，\(A\) 算出的两个系数也会变，但只要 \(B\) 不变，所有输入对应的增量都可以用这两个方向表示。比如增量的第四个分量总是第二个分量的两倍。要单独增大第四个分量，其他三个分量完全不动，图中这两个方向就做不到。
+
+训练过程中，\(A\) 在学习怎样根据输入确定系数，\(B\) 的两列也在不断调整。推广到 \(r\) 列，\(BA\) 的每一列都是 \(B\) 的这 \(r\) 列的线性组合，因此
+
+\[
+\operatorname{rank}(\Delta W)\leq r
+\]
+
+这个限制只加在更新量上。即使 \(r=2\)，图中的 \(W_0+\Delta W\) 仍然可能是一个满秩的四阶矩阵。
+
+### 1.3.3 参数量
+
+全参数微调一个 \(d\times k\) 的矩阵，需要训练 \(dk\) 个参数。LoRA 训练的是 \(A\) 和 \(B\)，两者一共有 \(rk+dr\) 个参数。两种方法在这一层的可训练参数量之比为
+
+\[
+\frac{N_{\mathrm{LoRA}}}{N_{\mathrm{full}}}
+=\frac{r(k+d)}{dk}
+\]
+
+图 1-2 为了能画出每个元素，特意把矩阵取得很小。一个 \(4\times4\) 的矩阵有 16 个参数，两个小矩阵各有 8 个参数，加起来也有 16 个。实际的大语言模型中，投影的宽度通常有几千维，\(r\) 却可以只取个位数或几十，这时两者的参数量就相差很大了。
+
+例如 Qwen2-7B-Instruct 的查询投影矩阵是 \(3584\times3584\)。取 \(r=8\)，全参数微调需要更新 12,845,056 个权重，LoRA 只更新 \(8\times3584+3584\times8=57{,}344\) 个参数，相当于原来的 \(1/224\)。
+
+### 1.3.4 初始化与反向传播
+
+给预训练模型加上 LoRA 时，通常希望第一次前向计算的结果与原来相同。Hugging Face 的 PEFT 库默认对线性层的 \(A\) 使用 Kaiming 均匀分布初始化，把 \(B\) 初始化为零。由于 \(BA=0\)，新加的分支一开始对输出没有影响。
+
+只看前向计算，把 \(A\) 和 \(B\) 都初始化为零也能得到相同的输出。两种初始化的差别出现在第一次反向传播。设损失为 \(\mathcal{L}\)，从后一层传回来的梯度为 \(g=\partial\mathcal{L}/\partial h\)。对于一个输入向量，暂不考虑 dropout，根据链式法则有
+
+\[
+\frac{\partial\mathcal{L}}{\partial B}
+=s\,g(Ax)^\top,\qquad
+\frac{\partial\mathcal{L}}{\partial A}
+=s\,(B^\top g)x^\top
+\]
+
+第一步时 \(B=0\)，所以 \(A\) 从任务损失得到的梯度为零。随机初始化的 \(A\) 通常能使 \(Ax\) 非零，\(B\) 便有机会先得到更新。等 \(B\) 有了非零的值，后续反向传播就可以把梯度传给 \(A\)。如果两个矩阵都从零开始，上式中的两个梯度始终为零。
+
+冻结 \(W_0\) 以后，前面几层的 LoRA 仍然可以通过它得到梯度。沿着图 1-2 的两条路径往回算，输入 \(x\) 的梯度为
+
+\[
+\frac{\partial\mathcal{L}}{\partial x}
+=W_0^\top g+sA^\top B^\top g
+\]
+
+第一项就来自冻结的主干。训练时可以省去 \(W_0\) 的参数梯度和优化器状态，但计算前面各层的梯度时，仍然要用到 \(W_0\)。
+
+## 1.4 LoRA 微调配置
+
+### 1.4.1 作用位置
+
+使用 LoRA 微调 Transformer 时，可以只给一部分线性层添加低秩分支。以 Qwen2 的一个 Transformer 块为例，自注意力部分有四个投影，前馈网络还有三个投影。PEFT 通过配置项 `target_modules` 指定要微调的层。
+
+| 模块名 | 对应的计算 | 调整的内容 |
+|---|---|---|
+| q_proj，k_proj | \(q=W_Qx\)，\(k=W_Kx\) | 改变查询和键，进而影响各位置的注意力分数 |
+| v_proj | \(v=W_Vx\) | 改变各位置提供给注意力加权求和的内容 |
+| o_proj | 多头输出拼接后的投影 | 改变各个头的结果怎样组合到隐藏状态中 |
+| gate_proj，up_proj | 前馈网络的门控和升维投影 | 改变中间特征及其门控值 |
+| down_proj | 前馈网络的降维投影 | 改变前馈网络写回残差分支的内容 |
+
+查询投影和值投影常被一起选作第一组实验。比较不同配置时要留意，同一层的 \(W_Q\) 和 \(W_V\) 未必一样大。Qwen2-7B-Instruct 采用分组查询注意力（GQA），有 28 个查询头，只有 4 个键值头，每个头的维度为 128。因此查询投影的输出宽度为 \(28\times128=3584\)，键和值投影的输出宽度只有 \(4\times128=512\)。
+
+取 \(r=8\)，模型共 28 层，以下只统计各层 LoRA 的 \(A\) 和 \(B\)，不训练偏置，词嵌入和语言模型输出头。
+
+| 每层选用的投影 | 每层新增参数 | 28 层新增参数 |
+|---|---:|---:|
+| Q | 57,344 | 1,605,632 |
+| Q，V | 90,112 | 2,523,136 |
+| Q，K，V，O | 180,224 | 5,046,272 |
+| Q，K，V，O 和前馈网络的三个投影 | 720,896 | 20,185,088 |
+
+最后一行增加得最多，原因在于前馈网络的中间维度是 18,944。三个投影各自需要 \(8\times(3584+18944)=180{,}224\) 个 LoRA 参数，单独一个投影就和注意力里的四个投影加起来一样多。
+
+### 1.4.2 秩与缩放系数
+
+选择秩和作用位置时，可以先固定可训练参数的总量，再比较两种分配办法。比如只给 Q 和 V 加 LoRA，取 \(r=16\)，与给 Q，K，V，O 都加 LoRA，取 \(r=8\)，两种配置各有 5,046,272 个可训练参数。前一种允许 Q 和 V 各自学习更多的更新方向，后一种允许 K 和 O 也随任务调整。
+
+原始 LoRA 把缩放系数写成 \(s=\alpha/r\)。在 PEFT 中，配置项 `r` 和 `lora_alpha` 分别对应这两个数。比如 \(r=8\)，\(\alpha=16\)，低秩分支的输出要乘以 2，再和原来的输出相加。
+
+调整秩时，缩放系数也可能跟着变。如果把 \(r\) 增大到 16，仍然使用 \(\alpha=16\)，缩放系数就从 2 变成了 1。若希望上面两组实验都使用相同的显式缩放系数，可以给 \(r=16\) 的一组设置 \(\alpha=32\)。这只固定了乘在 \(BA\) 前面的系数，两组实验实际学到的更新幅度还取决于初始化和训练过程。
+
+### 1.4.3 训练显存
+
+LoRA 主要节省的是参数梯度和优化器状态占用的显存。以 AdamW 为例，每个参与训练的参数还要维护一阶矩和二阶矩。冻结主干后，这两份状态只需为可训练参数分配。
+
+基座权重仍要加载到设备上。前面的 Q，V 配置只训练约 252 万个参数，基座却仍有数十亿个参数。训练长对话时，反向传播要用的中间激活还会随着序列长度增加。如果显存主要用在基座权重上，可以考虑用 4 位量化加载基座。如果短样本能训练，换成长样本就超出显存，可以先减小单卡批量，或者用梯度检查点在反向传播时重新计算一部分激活。
+
+## 1.5 LoRA 的训练与部署
+
+### 1.5.1 行程助手的微调
+
+沿用 1.2 节的行程助手。下面用 Qwen2-7B-Instruct 作为基座，PEFT 添加 LoRA，TRL 的 SFTTrainer 负责组织样本和训练。示例按单张支持 BF16 的 GPU 编写，只列出一条样本，实际训练时把其余样本按同样的格式加入数据集。
 
 ```python
 import torch
 from datasets import Dataset
-from transformers import AutoModelForCausalLM, AutoTokenizer, TrainingArguments
+from transformers import AutoModelForCausalLM, AutoTokenizer
 from peft import LoraConfig, get_peft_model
-from trl import SFTTrainer
+from trl import SFTConfig, SFTTrainer
 
-# ========== 1. 加载基座并冻结权重 ==========
-model_name = "Qwen/Qwen2-7B-Instruct"
-tokenizer = AutoTokenizer.from_pretrained(model_name)
-tokenizer.pad_token = tokenizer.eos_token
+name = "Qwen/Qwen2-7B-Instruct"
+tokenizer = AutoTokenizer.from_pretrained(name)
+base = AutoModelForCausalLM.from_pretrained(name, dtype=torch.bfloat16)
 
-# 加载基座模型，默认冻结全部参数；开启4bit量化进一步降低显存
-model = AutoModelForCausalLM.from_pretrained(
-    model_name,
-    torch_dtype=torch.bfloat16,
-    device_map="auto",
-    load_in_4bit=True  # 可选：4bit量化，7B模型单消费级卡即可训练
-)
-
-# ========== 2. 注入 LoRA 模块 ==========
-lora_config = LoraConfig(
-    r=8,                      # 低秩秩值，对应原理中的秩 r
-    lora_alpha=16,            # 输出缩放系数
-    target_modules=["q_proj", "v_proj"],  # 作用在注意力Q，V投影层
+config = LoraConfig(
+    task_type="CAUSAL_LM",
+    target_modules=["q_proj", "v_proj"],
+    r=8,
+    lora_alpha=16,
     lora_dropout=0.05,
     bias="none",
-    task_type="CAUSAL_LM"
 )
+model = get_peft_model(base, config)
+model.print_trainable_parameters()
+```
 
-# 给基座挂载LoRA，仅LoRA参数可训练，基座全程冻结
-model = get_peft_model(model, lora_config)
-model.print_trainable_parameters()  # 可打印可训练参数量占比，通常 < 0.1%
+`get_peft_model` 会冻结基座，在每层的查询投影和值投影上添加 LoRA。按照 1.4 节的计算，这份配置应当有 2,523,136 个可训练参数。`bias="none"` 表示原线性层里的偏置也保持冻结。
 
-# ========== 3. 构造数据集与损失掩码规则 ==========
-# 示例：行程助手SFT数据，格式与前文完全一致
-data = [
-    {
-        "instruction": "五一想去杭州玩三天",
-        "output": "Day1：西湖环湖线，清晨逛断桥，白堤，午后走苏堤，登雷峰塔，傍晚看湖滨音乐喷泉\nDay2：灵隐寺祈福，下午逛龙井村，走九溪烟树，体验茶园春色\nDay3：逛河坊街与南宋御街，感受老城烟火，午后准备返程"
-    },
-    {
-        "instruction": "元旦去乌兹别克斯坦撒马尔罕3天，怕冷，喜欢古迹",
-        "output": "Day1：雷吉斯坦广场，夏伊辛达陵墓，傍晚看夕阳；户外单次停留不超过30分钟\nDay2：古尔埃米尔陵墓，兀鲁伯天文台，了解帖木儿王朝历史\nDay3：布哈拉古城半日游，午后返程"
-    }
-]
-dataset = Dataset.from_list(data)
+训练时，`lora_dropout=0.05` 对送入低秩分支的 \(x\) 做 dropout。以图 1-2 为例，上面的路径仍然接收完整的 \(x\)，下面的路径则先做 dropout，再计算 \(A\) 的投影。推理时关闭 dropout，两条路径重新使用相同的输入。
 
-# 对话模板格式化函数
-def format_prompt(sample):
-    return f"<|user|>\n{sample['instruction']}\n<|assistant|>\n{sample['output']}"
+```python
+dataset = Dataset.from_list([{
+    "prompt": [
+        {"role": "user", "content": "五一想去杭州玩三天"},
+    ],
+    "completion": [
+        {"role": "assistant", "content": (
+            "Day1：游西湖，上午走白堤，下午走苏堤。\n"
+            "Day2：上午去灵隐寺，下午去龙井村。\n"
+            "Day3：逛河坊街和南宋御街，午后返程。"
+        )},
+    ],
+}])
 
-# 损失掩码规则：只计算 <|assistant|> 之后的回答部分损失
-# SFTTrainer 通过 response_template 自动实现 prompt 部分标签置 -100
-
-# ========== 4. 配置训练参数并启动训练循环 ==========
-training_args = TrainingArguments(
-    output_dir="./lora_travel_assistant",
+args = SFTConfig(
+    output_dir="./travel_runs",
+    max_length=512,
+    completion_only_loss=True,
     per_device_train_batch_size=2,
     gradient_accumulation_steps=4,
     learning_rate=2e-4,
     num_train_epochs=2,
-    logging_steps=10,
-    save_strategy="epoch",
     bf16=True,
-    optim="paged_adamw_8bit"
 )
-
 trainer = SFTTrainer(
     model=model,
+    args=args,
     train_dataset=dataset,
-    args=training_args,
-    tokenizer=tokenizer,
-    formatting_func=format_prompt,
-    response_template="<|assistant|>\n",  # 核心：该标记之后的内容才计算损失
-    max_seq_length=512
+    processing_class=tokenizer,
 )
-
-# 启动训练：前向走双分支，反向仅更新LoRA参数
 trainer.train()
-
-# ========== 5. 保存 LoRA 权重 ==========
-# 仅保存A，B低秩矩阵，体积几十MB，不保存完整基座
-model.save_pretrained("./lora_travel_assistant_final")
-tokenizer.save_pretrained("./lora_travel_assistant_final")
+trainer.save_model("./travel_lora")
+tokenizer.save_pretrained("./travel_lora")
 ```
 
+这里用 prompt 和 completion 两个字段分开保存用户请求和示范回答。SFTTrainer 根据分词器自带的对话模板添加角色标记。`completion_only_loss=True` 让训练器忽略 prompt 对应的标签，保留 completion 部分的监督。
 
-- 回答区域掩码将用户指令对应的标签置为 -100，只对回答的有效目标计损失；指令本身仍保留在输入中，相关表示参与上下文计算与反向传播。具体模板与掩码接口需要使用相互匹配的训练器配置。
-- 训练全程基座权重冻结，仅 LoRA 的 A，B 矩阵更新，优化器只需维护少量参数状态，显存开销远低于全参数 SFT。
+训练结束后，`travel_lora` 目录里的 `adapter_config.json` 记录了秩，缩放系数和目标层等配置，`adapter_model.safetensors` 保存了训练好的适配器权重。若适配器以 FP32 保存，单算参数占约 9.6 MiB，以 BF16 保存则约为 4.8 MiB。这里还没有算分词器文件和配置文件。
 
----
+### 1.5.2 加载和切换适配器
 
-#### 推理
-对应动态加载部署方式，一套基座可切换多个业务 LoRA。
+部署时可以把基座和适配器分开保存。比如行程助手和游记润色模型都由同一份 Qwen2-7B-Instruct 微调得到，服务启动时只需加载一份基座，再根据请求选择使用哪一份适配器。
 
 ```python
 import torch
 from transformers import AutoModelForCausalLM, AutoTokenizer
 from peft import PeftModel
 
-# 加载原生基座
-base_model_name = "Qwen/Qwen2-7B-Instruct"
-tokenizer = AutoTokenizer.from_pretrained(base_model_name)
-model = AutoModelForCausalLM.from_pretrained(
-    base_model_name,
-    torch_dtype=torch.bfloat16,
-    device_map="auto"
-)
+name = "Qwen/Qwen2-7B-Instruct"
+path = "./travel_lora"
+tokenizer = AutoTokenizer.from_pretrained(path)
+base = AutoModelForCausalLM.from_pretrained(name, dtype=torch.bfloat16)
+model = PeftModel.from_pretrained(base, path, adapter_name="travel")
+model = model.to("cuda").eval()
 
-# 加载训练好的LoRA权重，不修改基座本身
-model = PeftModel.from_pretrained(model, "./lora_travel_assistant_final")
+messages = [{"role": "user", "content": "国庆去成都玩三天，想吃火锅"}]
+inputs = tokenizer.apply_chat_template(
+    messages, tokenize=True, add_generation_prompt=True,
+    return_dict=True, return_tensors="pt",
+).to(model.device)
 
-# 推理生成
-prompt = "<|user|>\n国庆去成都玩3天，想吃火锅\n<|assistant|>\n"
-inputs = tokenizer(prompt, return_tensors="pt").to("cuda")
+with torch.inference_mode():
+    ids = model.generate(**inputs, max_new_tokens=256, do_sample=False)
 
-outputs = model.generate(
-    **inputs,
-    max_new_tokens=200,
-    temperature=0.7,
-    do_sample=True
-)
-
-print(tokenizer.decode(outputs[0], skip_special_tokens=True))
+start = inputs["input_ids"].shape[1]
+print(tokenizer.decode(ids[0, start:], skip_special_tokens=True))
 ```
 
----
+`add_generation_prompt=True` 会把对话写到助手即将开始回答的位置。生成结果的前一段是原来的输入，因此解码时从 `start` 开始，只保留新生成的内容。
 
-#### 权重合并与静态推理
-对应静态合并部署方式，合并后与全参数微调模型结构一致，推理无额外开销。
+如果还有一份游记润色适配器，可以调用 `model.load_adapter("./writing_lora", adapter_name="writing")` 加载它。调用 `model.set_adapter("writing")` 后，后续请求使用润色模型。切回行程助手时调用 `model.set_adapter("travel")`。切换时只更换低秩分支，图 1-2 上方的 \(W_0\) 始终不变。
+
+### 1.5.3 权重合并
+
+如果一套服务只部署行程助手，可以在推理前把这份 LoRA 合并到基座里。推理时 dropout 已经关闭，由矩阵乘法的分配律可得
+
+\[
+h=W_0x+sB(Ax)=(W_0+sBA)x
+\]
+
+训练时每个 token 都要分别走两条路径。合并时只需对每个目标层计算一次 \(W_{\mathrm{merged}}=W_0+sBA\)，以后每个 token 都用这个矩阵做一次投影。实际计算采用有限精度，合并前后的结果可能有少量舍入误差。
 
 ```python
-import torch
-from transformers import AutoModelForCausalLM, AutoTokenizer
-from peft import PeftModel
-
-base_model_name = "Qwen/Qwen2-7B-Instruct"
-lora_path = "./lora_travel_assistant_final"
-
-# 加载基座 + LoRA
-tokenizer = AutoTokenizer.from_pretrained(base_model_name)
-base_model = AutoModelForCausalLM.from_pretrained(
-    base_model_name,
-    torch_dtype=torch.bfloat16,
-    device_map="cpu"  # 合并建议在CPU执行，避免显存不足
-)
-model = PeftModel.from_pretrained(base_model, lora_path)
-
-# 合并权重：将 BA 乘积并入原权重 W
-merged_model = model.merge_and_unload()
-
-# 保存合并后的完整模型，可直接用于推理部署
-merged_model.save_pretrained("./merged_travel_assistant")
-tokenizer.save_pretrained("./merged_travel_assistant")
+model.set_adapter("travel")
+merged = model.merge_and_unload(adapter_names=["travel"])
+merged.save_pretrained("./travel_merged")
+tokenizer.save_pretrained("./travel_merged")
 ```
 
-合并后的模型使用方式和原生基座完全一致，无需额外加载 LoRA，推理速度无损失。
+合并后保存的是一份完整模型，可以直接用 AutoModelForCausalLM 加载。若还需要切换业务，就保留原基座和各自的适配器。把行程规划和游记润色的两个增量都加到 \(W_0\) 上，会让每次请求同时受到两份增量的影响，与按请求切换适配器的效果不同。
+
+## 1.6 LoRA 的常用变体
+
+LoRA 的几种常用变体分别改动了基座的存储方式，低秩分支的结构和训练方法。以行程助手为例，如果显存连基座权重都放不下，可以先看 QLoRA。如果模型能正常训练，想进一步比较不同秩和学习率的效果，可以从 rsLoRA 和 LoRA+ 入手。
+
+| 方法 | 与普通 LoRA 相比，改了什么 |
+|---|---|
+| QLoRA | 用 4 位量化存储冻结的基座权重 |
+| rsLoRA | 改变缩放系数随秩变化的方式 |
+| LoRA+ | 为 \(A\) 和 \(B\) 分别设置学习率 |
+| AdaLoRA | 在总预算内为各层动态分配秩 |
+| DoRA | 单独学习权重的幅度，用低秩分支调整方向 |
+| PiSSA | 用预训练权重的主奇异分量初始化低秩分支 |
+
+### 1.6.1 QLoRA 与基座量化
+
+LoRA 冻结了基座权重，但仍然要在显存中保存这部分权重。Dettmers 等人提出的 QLoRA 进一步降低了基座权重的存储精度。以十亿个权重为例，按 16 位存储约占 2 GB，按 4 位存储约占 0.5 GB，另外还要保存分组量化所需的缩放参数。
+
+![全参数微调，LoRA 和 QLoRA 的参数存储与梯度路径](figures/qlora-memory.png)
+
+图 1-4　全参数微调，LoRA 和 QLoRA 的显存开销。引自 Dettmers 等人的《QLoRA: Efficient Finetuning of Quantized LLMs》，图 1。
+
+图 1-4 左边是全参数微调，优化器为整个模型维护状态。中间换成 LoRA，最上面一排的优化器状态只对应中间一排的适配器，底部的基座仍按 16 位存储。右边的 QLoRA 把基座压缩到 4 位。绿色箭头表示梯度的传播方向，蓝色箭头表示优化器更新哪些参数。
+
+以一个线性层为例，设 \(Q_4\) 表示 4 位量化，\(D\) 表示反量化，忽略 dropout 时，前向计算可以写成
+
+\[
+\widehat W_0=D(Q_4(W_0)),\qquad
+h=\widehat W_0x+sB(Ax)
+\]
+
+4 位是基座权重的存储精度。计算时，量化算子把所需的权重块还原到计算精度，例如 BF16，再参与矩阵乘法。低秩分支保留较高精度，反向传播时仍然只更新 \(A\) 和 \(B\)。
+
+QLoRA 论文采用了 NF4（NormalFloat 4）表示近似服从正态分布的权重。量化时先把权重分块，每块用一个缩放常数把数值变换到规定范围，再从 16 个不等间距的代表值中选出最接近的一项。双重量化（Double Quantization）进一步量化这些缩放常数。图右上方的分页优化器则利用统一内存管理，在显存紧张时把部分优化器状态移到主机内存。
+
+将 1.5 节的普通 LoRA 改为 QLoRA，可以把加载基座的部分换成下面几行，然后再调用 `get_peft_model` 添加适配器。这里使用支持 4 位量化的 bitsandbytes 环境。
+
+```python
+from transformers import BitsAndBytesConfig
+from peft import prepare_model_for_kbit_training
+
+quant = BitsAndBytesConfig(
+    load_in_4bit=True,
+    bnb_4bit_quant_type="nf4",
+    bnb_4bit_use_double_quant=True,
+    bnb_4bit_compute_dtype=torch.bfloat16,
+)
+base = AutoModelForCausalLM.from_pretrained(
+    name, quantization_config=quant, device_map={"": 0},
+)
+base = prepare_model_for_kbit_training(base)
+model = get_peft_model(base, config)
+```
+
+这段代码沿用原来的 Q，V 配置，便于比较量化前后的显存占用。若要像 QLoRA 论文那样把适配器加到 Transformer 里各个线性层，可以在创建 LoraConfig 时设置 `target_modules="all-linear"`。分页优化器需要另外在 SFTConfig 中指定，例如 `optim="paged_adamw_32bit"`。
+
+QLoRA 训练时适配的是 \(\widehat W_0\)。若部署时把适配器直接合并到原始的 \(W_0\) 上，两者相差一个量化误差 \(W_0-\widehat W_0\)。如果还要把合并后的权重再次量化，新的舍入误差也会影响输出。比较两种部署方式时，可以先保留一份训练时使用的量化基座和独立适配器作为对照。
+
+### 1.6.2 rsLoRA 与秩的缩放
+
+原始 LoRA 使用 \(\alpha/r\) 缩放低秩分支。把 \(B\) 的列和 \(A\) 的行分别记作 \(b_i\) 和 \(a_i^\top\)，展开矩阵乘积有
+
+\[
+BA=\sum_{i=1}^{r}b_i a_i^\top
+\]
+
+为了理解缩放系数的作用，先看这个矩阵中的一个元素。假设参与求和的 \(r\) 项互不相关，均值为零，方差都是 \(\sigma^2\)，那么求和后的方差是 \(r\sigma^2\)，标准差是 \(\sqrt r\,\sigma\)。再乘上 \(\alpha/r\)，标准差就变成了 \(\alpha\sigma/\sqrt r\)。固定 \(\alpha\) 时，秩越大，按这个估算得到的更新尺度反而越小。
+
+rsLoRA（Rank-Stabilized LoRA）把缩放系数改为
+
+\[
+s=\frac{\alpha}{\sqrt r}
+\]
+
+沿用上面的简化假设，缩放后的标准差为 \(\alpha\sigma\)。在 PEFT 中可以用 `use_rslora=True` 开启这种缩放。比如 \(r=64\)，\(\alpha=16\) 时，原来的系数是 0.25，改用 rsLoRA 后是 2。沿用同一组秩和 \(\alpha\) 做实验时，这两个分支的缩放幅度已经相差八倍。
+
+### 1.6.3 LoRA+ 的两组学习率
+
+标准 LoRA 训练通常给 \(A\) 和 \(B\) 设置相同的学习率。1.3 节推导过，这两个矩阵的梯度计算方式不同。LoRA+ 进一步研究了网络宽度增加时两个矩阵各自的更新幅度，提出给它们使用不同的学习率。
+
+实际做法是把适配器参数分成两组，让 \(A\) 使用学习率 \(\eta_A\)，让 \(B\) 使用更大的学习率 \(\eta_B=\lambda\eta_A\)。例如取 \(\eta_A=10^{-5}\)，\(\lambda=8\)，则 \(B\) 的学习率为 \(8\times10^{-5}\)。这个比例是需要在开发集上选择的超参数。两组学习率只影响训练过程，推理时的计算仍然是 \(W_0x+sB(Ax)\)。
+
+### 1.6.4 AdaLoRA 的秩分配
+
+前面给 Q，K，V，O 都分配了相同的秩。不同层对当前任务的影响可能相差很大，AdaLoRA 允许模型在训练中调整每个矩阵保留的方向数。
+
+AdaLoRA 把更新量写成类似奇异值分解的形式。先略去整体缩放系数，有
+
+\[
+\Delta W=P\Lambda Q
+=\sum_{i=1}^{r}\lambda_i p_i q_i^\top
+\]
+
+其中 \(p_i\) 是 \(P\) 的第 \(i\) 列，\(q_i^\top\) 是 \(Q\) 的第 \(i\) 行，\(\lambda_i\) 是对角矩阵 \(\Lambda\) 的第 \(i\) 个对角元。把某个 \(\lambda_i\) 置零，对应的这一个秩一分量就不再参与更新。
+
+训练初期先分配较多的分量，训练过程中根据参数和梯度估计各个分量的重要性，再按逐步收紧的总预算屏蔽不重要的分量。假设两个同样大小的投影原来各用 8 个方向，在保留 16 个方向的预算下，最终可能一个保留 12 个，另一个只保留 4 个。
+
+### 1.6.5 DoRA 的幅度与方向
+
+对于一个线性层，权重矩阵的每一行决定了一个输出分量怎样由输入计算得到。把其中一行写成向量，可以分别讨论它的长度和方向。DoRA（Weight-Decomposed Low-Rank Adaptation）给每个输出分量增加一个可训练的幅度参数，再用 LoRA 调整方向。
+
+沿用 \(h=Wx\) 的记法，设 \(v_i\) 是 \(W_0+sBA\) 的第 \(i\) 行，DoRA 实际使用的第 \(i\) 行权重为
+
+\[
+w_i=m_i\frac{v_i}{\lVert v_i\rVert_2}
+\]
+
+初始化时令 \(m_i\) 等于原来这一行的长度，低秩更新从零开始，得到的权重就和原来相同。训练时若只需要把这一行的输出放大一倍，保持方向不动，把 \(m_i\) 放大一倍即可。对于有 \(d\) 个输出分量的线性层，DoRA 比普通 LoRA 多训练 \(d\) 个幅度参数。部署时可以先算出各行的 \(w_i\)，再把它们合成一个完整的权重矩阵。
+
+### 1.6.6 PiSSA 的初始化
+
+标准 LoRA 从零增量开始学习，整个 \(W_0\) 留在冻结的分支里。PiSSA 则把预训练权重本身分成两部分，取出其中最大的 \(r\) 个奇异值和对应的奇异向量，用它们初始化可训练分支，其余部分保持冻结。
+
+设 \(W_0\) 的截断奇异值分解为 \(U_r\Sigma_rV_r^\top\)。为了简化公式，取 \(s=1\)，令
+
+\[
+B_0=U_r\Sigma_r^{1/2},\qquad
+A_0=\Sigma_r^{1/2}V_r^\top,\qquad
+W_{\mathrm{res}}=W_0-B_0A_0
+\]
+
+此时 \(A_0\) 和 \(B_0\) 都有非零的初值，冻结分支改用 \(W_{\mathrm{res}}\)。两条路径相加，\(W_{\mathrm{res}}+B_0A_0=W_0\)，所以训练开始时的输出仍和原模型一致。
+
+训练结束后，若要把这份适配器用在未经分解的原始基座上，需要计算它相对原始权重的实际变化量
+
+\[
+W_{\mathrm{final}}-W_0
+=(W_{\mathrm{res}}+BA)-W_0
+=BA-B_0A_0
+\]
+
+直接把训练后的 \(BA\) 加到 \(W_0\) 上，会把初始化时已经取出来的主成分重复加一次。
